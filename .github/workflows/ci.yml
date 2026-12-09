@@ -120,12 +120,12 @@ jobs:
           fi
       
       - name: Verify secret masking
- 	env:
-   	  DEMO_TOKEN: ${{ secrets.DEMO_TOKEN }}
-  	shell: bash
-  	run: |
-  	  echo "Secret masking test:"
-  	  echo "$DEMO_TOKEN" 
+        env:
+          DEMO_TOKEN: ${{ secrets.DEMO_TOKEN }}
+        shell: bash
+        run: |
+          echo "Secret masking test:"
+          echo "$DEMO_TOKEN"
 
   # SECRET CHECK ON FEATURE BRANCH
   secret-check-feature:
