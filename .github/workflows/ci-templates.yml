@@ -1,0 +1,25 @@
+
+name: CI Templates
+
+on:
+  workflow_call:
+
+jobs:
+  validate:
+    name: Validate project
+    runs-on: [self-hosted, linux, ARM64, local]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Common setup
+        uses: ./.github/actions/base
+
+      - name: Validate project files
+        shell: bash
+        run: |
+          echo "Validating project files"
+          test -f README.md || echo "README.md not present"
+          echo "Validation completed"
+

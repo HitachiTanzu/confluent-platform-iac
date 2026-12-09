@@ -1,0 +1,19 @@
+
+name: Base Setup
+description: Common setup steps for CI jobs
+
+runs:
+  using: composite
+  steps:
+    - name: Prepare cache directory
+      shell: bash
+      run: |
+        mkdir -p .cache
+        echo "Common setup completed"
+
+    - name: Show runner information
+      shell: bash
+      run: |
+        echo "Runner OS: $RUNNER_OS"
+        echo "Repository: $GITHUB_REPOSITORY"
+

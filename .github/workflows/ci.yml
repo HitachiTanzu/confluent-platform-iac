@@ -1,0 +1,138 @@
+
+name: Confluent Platform CI/CD
+
+on:
+  push:
+    branches:
+      - main
+      - 'feature/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  # VALIDATE
+  validate:
+    uses: ./.github/workflows/ci-templates.yml
+
+  # BUILD
+  build:
+    runs-on: [self-hosted, linux, ARM64, local]
+    needs: validate
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Common setup
+        uses: ./.github/actions/base
+
+      - name: Restore or create cache
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: ${{ runner.os }}-${{ runner.arch }}-${{ github.ref_name }}-demo-v1
+
+      - name: Build application
+        shell: bash
+        run: |
+          echo "Building application"
+          mkdir -p dist
+          echo "Confluent Platform IaC demo" > dist/app.txt
+          echo "Build completed" > .cache/build.txt
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-output
+          path: dist/
+          retention-days: 7
+
+  # TEST
+  test:
+    runs-on: [self-hosted, linux, ARM64, local]
+    needs: build
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Common setup
+        uses: ./.github/actions/base
+
+      - name: Restore cache
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: ${{ runner.os }}-${{ runner.arch }}-${{ github.ref_name }}-demo-v1
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: build-output
+          path: dist/
+
+      - name: Test build output
+        shell: bash
+        run: |
+          echo "Testing build output"
+          test -f dist/app.txt
+          cat dist/app.txt
+          echo "Tests passed"
+
+  # DEPLOY
+  deploy:
+    runs-on: [self-hosted, linux, ARM64, local]
+    needs: test
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Common setup
+        uses: ./.github/actions/base
+
+      - name: Deploy application
+        shell: bash
+        run: |
+          echo "Deploying demo application"
+          echo "Deployment simulated successfully"
+
+  # SECRET CHECK ON MAIN
+  secret-check-main:
+    runs-on: [self-hosted, linux, ARM64, local]
+    if: github.ref == 'refs/heads/main'
+    environment: main-protected
+
+    steps:
+      - name: Check DEMO_TOKEN
+        env:
+          DEMO_TOKEN: ${{ secrets.DEMO_TOKEN }}
+        shell: bash
+        run: |
+          if [ -n "$DEMO_TOKEN" ]; then
+            echo "DEMO_TOKEN is available on main"
+          else
+            echo "DEMO_TOKEN is unavailable"
+            exit 1
+          fi
+
+  # SECRET CHECK ON FEATURE BRANCH
+  secret-check-feature:
+    runs-on: [self-hosted, linux, ARM64, local]
+    if: startsWith(github.ref, 'refs/heads/feature/')
+
+    steps:
+      - name: Check DEMO_TOKEN
+        env:
+          DEMO_TOKEN: ${{ secrets.DEMO_TOKEN }}
+        shell: bash
+        run: |
+          if [ -n "$DEMO_TOKEN" ]; then
+            echo "DEMO_TOKEN is available"
+          else
+            echo "DEMO_TOKEN is unavailable on this unprotected branch"
+          fi
+
