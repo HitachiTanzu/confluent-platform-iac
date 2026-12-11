@@ -81,11 +81,12 @@ jobs:
           cat dist/app.txt
           echo "Tests passed"
 
-  # DEPLOY
-  deploy:
+  # DEPLOY TO DEV
+  deploy-dev:
     runs-on: [self-hosted, linux, ARM64, local]
     needs: test
     if: github.ref == 'refs/heads/main'
+    environment: dev
 
     steps:
       - name: Checkout repository
@@ -94,10 +95,92 @@ jobs:
       - name: Common setup
         uses: ./.github/actions/base
 
-      - name: Deploy application
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: build-output
+          path: dist/
+
+      - name: Deploy application to DEV
         shell: bash
         run: |
-          echo "Deploying demo application"
+          echo "Deploying demo application to DEV"
+          echo "Deployment simulated successfully"
+
+  # DEV SMOKE TEST
+  smoke-dev:
+    runs-on: [self-hosted, linux, ARM64, local]
+    needs: deploy-dev
+
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: build-output
+          path: dist/
+
+      - name: DEV smoke test
+        shell: bash
+        run: |
+          echo "Running DEV smoke test"
+          test -f dist/app.txt
+          cat dist/app.txt
+          echo "DEV smoke test passed"
+
+  # DEPLOY TO QA AUTOMATICALLY AFTER DEV SMOKE TEST
+  deploy-qa:
+    runs-on: [self-hosted, linux, ARM64, local]
+    needs: smoke-dev
+    if: github.ref == 'refs/heads/main'
+    environment: qa
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Common setup
+        uses: ./.github/actions/base
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: build-output
+          path: dist/
+
+      - name: Deploy application to QA
+        shell: bash
+        run: |
+          echo "Deploying demo application to QA"
+          echo "Deployment simulated successfully"
+
+  # DEPLOY TO PRODUCTION - REQUIRES ENVIRONMENT APPROVAL
+  deploy-prd:
+    runs-on: [self-hosted, linux, ARM64, local]
+    needs: deploy-qa
+    if: github.ref == 'refs/heads/main'
+    environment: production
+
+    concurrency:
+      group: confluent-production
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Common setup
+        uses: ./.github/actions/base
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: build-output
+          path: dist/
+
+      - name: Deploy application to Production
+        shell: bash
+        run: |
+          echo "Deploying demo application to Production"
           echo "Deployment simulated successfully"
 
   # SECRET CHECK ON MAIN
@@ -118,7 +201,7 @@ jobs:
             echo "DEMO_TOKEN is unavailable"
             exit 1
           fi
-      
+
       - name: Verify secret masking
         env:
           DEMO_TOKEN: ${{ secrets.DEMO_TOKEN }}
@@ -143,4 +226,3 @@ jobs:
           else
             echo "DEMO_TOKEN is unavailable on this unprotected branch"
           fi
-
